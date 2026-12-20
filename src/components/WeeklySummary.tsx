@@ -8,6 +8,7 @@ import {
   dayAbbrev,
 } from "@/lib/date";
 import { resolveEntryTotals, type LogEntry } from "@/lib/types";
+import { fetchJSON } from "@/lib/fetch-json";
 
 type DayTotal = { kcal: number; protein: number };
 
@@ -46,14 +47,14 @@ export function WeeklySummary({
 
   const [totals, setTotals] = useState<Record<string, DayTotal>>({});
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const weekEnd = weekDates[6];
-    fetch(
+    fetchJSON<LogEntry[]>(
       `/api/log-entries?user_id=${userId}&from=${weekStart}&to=${weekEnd}`
     )
-      .then((r) => r.json())
-      .then((entries: LogEntry[]) => {
+      .then((entries) => {
         const grouped: Record<string, DayTotal> = {};
         for (const entry of entries) {
           const { kcal, protein } = resolveEntryTotals(entry);
@@ -63,7 +64,9 @@ export function WeeklySummary({
           grouped[entry.date] = acc;
         }
         setTotals(grouped);
+        setError(null);
       })
+      .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
   }, [userId, weekStart, weekDates]);
 
@@ -83,6 +86,8 @@ export function WeeklySummary({
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : error ? (
+        <p className="text-sm text-danger">Couldn&apos;t load this week&apos;s data.</p>
       ) : (
         <div className="flex items-end justify-between gap-1">
           {weekDates.map((date) => {

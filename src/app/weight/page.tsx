@@ -5,12 +5,14 @@ import { useProfile } from "@/lib/profile-context";
 import { toDateString, formatDateLabel } from "@/lib/date";
 import { getUserColorVar } from "@/lib/user-color";
 import { WeightChart } from "@/components/WeightChart";
+import { fetchJSON } from "@/lib/fetch-json";
 import type { WeightLog } from "@/lib/types";
 
 export default function WeightPage() {
   const { activeUser } = useProfile();
   const [logs, setLogs] = useState<WeightLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [weight, setWeight] = useState("");
   const [date, setDate] = useState(toDateString());
   const [submitting, setSubmitting] = useState(false);
@@ -18,9 +20,12 @@ export default function WeightPage() {
 
   function load() {
     if (!activeUser) return;
-    fetch(`/api/weight?user_id=${activeUser.id}`)
-      .then((res) => res.json())
-      .then(setLogs)
+    fetchJSON<WeightLog[]>(`/api/weight?user_id=${activeUser.id}`)
+      .then((data) => {
+        setLogs(data);
+        setLoadError(null);
+      })
+      .catch((err: Error) => setLoadError(err.message))
       .finally(() => setLoading(false));
   }
 
@@ -53,8 +58,10 @@ export default function WeightPage() {
   }
 
   async function deleteLog(id: string) {
-    await fetch(`/api/weight/${id}`, { method: "DELETE" });
-    setLogs((prev) => prev.filter((l) => l.id !== id));
+    const res = await fetch(`/api/weight/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setLogs((prev) => prev.filter((l) => l.id !== id));
+    }
   }
 
   if (!activeUser) return null;
@@ -99,7 +106,7 @@ export default function WeightPage() {
         </button>
       </form>
 
-      {!loading && logs.length > 0 && (
+      {!loading && !loadError && logs.length > 0 && (
         <WeightChart logs={logs} color={getUserColorVar(activeUser.id)} />
       )}
 
@@ -107,6 +114,17 @@ export default function WeightPage() {
         <h2 className="text-sm font-medium text-muted-foreground">History</h2>
         {loading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : loadError ? (
+          <div className="flex flex-col gap-2 rounded-3xl border border-border bg-surface p-4 shadow-sm">
+            <p className="text-sm font-medium text-danger">Couldn&apos;t load weight history</p>
+            <p className="text-sm text-muted-foreground">{loadError}</p>
+            <button
+              onClick={load}
+              className="self-start rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground shadow-sm transition-colors hover:bg-accent-hover"
+            >
+              Try again
+            </button>
+          </div>
         ) : logs.length === 0 ? (
           <p className="text-sm text-muted-foreground">No weight logged yet.</p>
         ) : (

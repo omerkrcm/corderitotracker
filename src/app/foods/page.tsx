@@ -2,12 +2,14 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useProfile } from "@/lib/profile-context";
+import { fetchJSON } from "@/lib/fetch-json";
 import type { Food } from "@/lib/types";
 
 export default function FoodsPage() {
   const { activeUser } = useProfile();
   const [foods, setFoods] = useState<Food[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [kcal, setKcal] = useState("");
@@ -16,9 +18,12 @@ export default function FoodsPage() {
   const [error, setError] = useState<string | null>(null);
 
   function load() {
-    fetch("/api/foods")
-      .then((res) => res.json())
-      .then(setFoods)
+    fetchJSON<Food[]>("/api/foods")
+      .then((data) => {
+        setFoods(data);
+        setLoadError(null);
+      })
+      .catch((err: Error) => setLoadError(err.message))
       .finally(() => setLoading(false));
   }
 
@@ -139,6 +144,17 @@ export default function FoodsPage() {
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : loadError ? (
+        <div className="flex flex-col gap-2 rounded-3xl border border-border bg-surface p-4 shadow-sm">
+          <p className="text-sm font-medium text-danger">Couldn&apos;t load foods</p>
+          <p className="text-sm text-muted-foreground">{loadError}</p>
+          <button
+            onClick={load}
+            className="self-start rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground shadow-sm transition-colors hover:bg-accent-hover"
+          >
+            Try again
+          </button>
+        </div>
       ) : foods.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           No foods yet. Add one above — you&apos;ll be able to log it at any

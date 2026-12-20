@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import type { User } from "@/lib/types";
+import { fetchJSON } from "@/lib/fetch-json";
 
 const STORAGE_KEY = "active-profile-user-id";
 
@@ -15,6 +16,7 @@ type ProfileContextValue = {
   users: User[];
   activeUser: User | null;
   loading: boolean;
+  error: string | null;
   setActiveUserId: (id: string) => void;
 };
 
@@ -24,18 +26,22 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   const [users, setUsers] = useState<User[]>([]);
   const [activeUserId, setActiveUserIdState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/users")
-      .then((res) => res.json())
-      .then((data: User[]) => {
+    fetchJSON<User[]>("/api/users")
+      .then((data) => {
         if (cancelled) return;
         setUsers(data);
+        setError(null);
         const stored = window.localStorage.getItem(STORAGE_KEY);
         const initial =
           stored && data.some((u) => u.id === stored) ? stored : data[0]?.id ?? null;
         setActiveUserIdState(initial);
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -54,7 +60,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ProfileContext.Provider
-      value={{ users, activeUser, loading, setActiveUserId }}
+      value={{ users, activeUser, loading, error, setActiveUserId }}
     >
       {children}
     </ProfileContext.Provider>

@@ -6,13 +6,17 @@ import { useProfile } from "@/lib/profile-context";
 import { getUserColorClass, getInitial } from "@/lib/user-color";
 
 export function ProfilePicker() {
-  const { users, activeUser, loading, setActiveUserId } = useProfile();
+  const { users, activeUser, loading, error, setActiveUserId } = useProfile();
   const [open, setOpen] = useState(false);
 
   if (loading) {
     return (
       <div className="h-10 w-32 animate-pulse rounded-full bg-surface-muted" />
     );
+  }
+
+  if (error) {
+    return <span className="text-sm text-danger" title={error}>Couldn&apos;t load profiles</span>;
   }
 
   if (users.length === 0) {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useProfile } from "@/lib/profile-context";
+import { fetchJSON } from "@/lib/fetch-json";
 import type { Target } from "@/lib/types";
 
 export default function SettingsPage() {
@@ -9,22 +10,26 @@ export default function SettingsPage() {
   const [targetKcal, setTargetKcal] = useState("");
   const [targetProtein, setTargetProtein] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
+  function load() {
     if (!activeUser) return;
-    fetch(`/api/targets?user_id=${activeUser.id}`)
-      .then((res) => res.json())
-      .then((data: Target) => {
+    fetchJSON<Target>(`/api/targets?user_id=${activeUser.id}`)
+      .then((data) => {
         setTargetKcal(String(data.target_kcal));
         setTargetProtein(String(data.target_protein));
         setSaved(false);
+        setLoadError(null);
       })
+      .catch((err: Error) => setLoadError(err.message))
       .finally(() => setLoading(false));
-  }, [activeUser]);
+  }
+
+  useEffect(load, [activeUser]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -68,6 +73,21 @@ export default function SettingsPage() {
 
   if (!activeUser || loading) {
     return <p className="text-sm text-muted-foreground">Loading…</p>;
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-3 rounded-3xl border border-border bg-surface p-4 shadow-sm">
+        <p className="text-sm font-medium text-danger">Couldn&apos;t load your targets</p>
+        <p className="text-sm text-muted-foreground">{loadError}</p>
+        <button
+          onClick={load}
+          className="self-start rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground shadow-sm transition-colors hover:bg-accent-hover"
+        >
+          Try again
+        </button>
+      </div>
+    );
   }
 
   return (

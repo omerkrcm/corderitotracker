@@ -16,6 +16,7 @@ import {
 import { ProgressBar } from "@/components/ProgressBar";
 import { WeeklySummary } from "@/components/WeeklySummary";
 import { getUserColorClass, getInitial } from "@/lib/user-color";
+import { fetchJSON } from "@/lib/fetch-json";
 
 export default function DashboardPage() {
   return (
@@ -34,6 +35,7 @@ function DashboardContent() {
   const [entries, setEntries] = useState<LogEntry[]>([]);
   const [target, setTarget] = useState<Target | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const isToday = selectedDate === toDateString();
@@ -41,15 +43,21 @@ function DashboardContent() {
   const load = useCallback(() => {
     if (!activeUser) return;
     Promise.all([
-      fetch(
+      fetchJSON<LogEntry[]>(
         `/api/log-entries?user_id=${activeUser.id}&date=${selectedDate}`
-      ).then((r) => r.json()),
-      fetch(`/api/targets?user_id=${activeUser.id}`).then((r) => r.json()),
-    ]).then(([entriesData, targetData]) => {
-      setEntries(entriesData);
-      setTarget(targetData);
-      setLoading(false);
-    });
+      ),
+      fetchJSON<Target>(`/api/targets?user_id=${activeUser.id}`),
+    ])
+      .then(([entriesData, targetData]) => {
+        setEntries(entriesData);
+        setTarget(targetData);
+        setError(null);
+        setLoading(false);
+      })
+      .catch((err: Error) => {
+        setError(err.message);
+        setLoading(false);
+      });
   }, [activeUser, selectedDate]);
 
   useEffect(() => {
@@ -58,13 +66,30 @@ function DashboardContent() {
 
   async function deleteEntry(id: string) {
     setDeletingId(id);
-    await fetch(`/api/log-entries/${id}`, { method: "DELETE" });
-    setEntries((prev) => prev.filter((e) => e.id !== id));
+    const res = await fetch(`/api/log-entries/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setEntries((prev) => prev.filter((e) => e.id !== id));
+    }
     setDeletingId(null);
   }
 
   if (profileLoading || !activeUser) {
     return <p className="text-muted-foreground">Loading…</p>;
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col gap-3 rounded-3xl border border-border bg-surface p-4 shadow-sm">
+        <p className="text-sm font-medium text-danger">Couldn&apos;t load today&apos;s data</p>
+        <p className="text-sm text-muted-foreground">{error}</p>
+        <button
+          onClick={load}
+          className="self-start rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground shadow-sm transition-colors hover:bg-accent-hover"
+        >
+          Try again
+        </button>
+      </div>
+    );
   }
 
   const totals = entries.reduce(

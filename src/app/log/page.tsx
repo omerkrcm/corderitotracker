@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useProfile } from "@/lib/profile-context";
 import { toDateString, formatDateLabel, suggestMeal } from "@/lib/date";
 import { MEAL_OPTIONS, MEAL_LABELS, MEAL_ICONS, type Food, type Meal } from "@/lib/types";
+import { fetchJSON } from "@/lib/fetch-json";
 
 export default function LogPage() {
   return (
@@ -31,12 +32,18 @@ function LogPageContent() {
   const [meal, setMeal] = useState<Meal>(() => suggestMeal());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [foodsError, setFoodsError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch("/api/foods")
-      .then((res) => res.json())
-      .then(setFoods);
-  }, []);
+  function loadFoods() {
+    fetchJSON<Food[]>("/api/foods")
+      .then((data) => {
+        setFoods(data);
+        setFoodsError(null);
+      })
+      .catch((err: Error) => setFoodsError(err.message));
+  }
+
+  useEffect(loadFoods, []);
 
   const filteredFoods = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -200,7 +207,19 @@ function LogPageContent() {
             }}
           />
 
-          {!selectedFood ? (
+          {foodsError ? (
+            <div className="flex flex-col gap-2 rounded-xl border border-border px-3 py-3">
+              <p className="text-sm font-medium text-danger">Couldn&apos;t load foods</p>
+              <p className="text-sm text-muted-foreground">{foodsError}</p>
+              <button
+                type="button"
+                onClick={loadFoods}
+                className="self-start rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground shadow-sm transition-colors hover:bg-accent-hover"
+              >
+                Try again
+              </button>
+            </div>
+          ) : !selectedFood ? (
             <ul className="flex max-h-64 flex-col divide-y divide-border overflow-y-auto rounded-xl border border-border">
               {filteredFoods.length === 0 ? (
                 <li className="px-3 py-3 text-sm text-muted-foreground">
